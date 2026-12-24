@@ -36,6 +36,17 @@ jobs:
           sudo mkdir -p /opt/wasi-prefix /opt/wasi-src /opt/dist-wasi /opt/wasi-build
           sudo chown -R "$(id -u):$(id -g)" /opt/wasi-prefix /opt/wasi-src /opt/dist-wasi /opt/wasi-build
 
+      - name: Verify WASI compatibility preinclude
+        run: |
+          printf 'int main(void){return 0;}\n' > /tmp/preinclude.c
+          /opt/wasi-sdk-official/bin/clang --target=wasm32-wasip1 \
+            --sysroot=/opt/wasi-sdk-official/share/wasi-sysroot \
+            -I"$PWD/win32/wasi-compat-include" -include "$PWD/win32/wasi-compat.h" \
+            -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_PROCESS_CLOCKS \
+            -D_WASI_EMULATED_MMAN -D_WASI_EMULATED_GETPID \
+            -c /tmp/preinclude.c -o /tmp/preinclude.o
+          ls -lh /tmp/preinclude.o
+
       - name: Build wasm scanner and stage runtime
         env:
           WASI_SDK_ROOT: /opt/wasi-sdk-official
@@ -44,6 +55,18 @@ jobs:
           DIST_DIR: /opt/dist-wasi
           WORK_DIR: /opt/wasi-build/rspamd
         run: bash wasm/build.sh
+
+      - name: Upload CMake failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wasi-cmake-failure
+          path: |
+            /opt/wasi-build/rspamd/CMakeFiles/CMakeConfigureLog.yaml
+            /opt/wasi-build/rspamd/src/config.h
+            /opt/wasi-src/wasi-compat.h
+            /opt/wasi-src/wasi-compat-include/**
+          if-no-files-found: ignore
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
