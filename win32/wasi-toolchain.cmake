@@ -48,7 +48,7 @@ set(CMAKE_RANLIB "${WASI_SDK_ROOT}/bin/llvm-ranlib")
 set(WASI_EMU_DEFS "-D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_MMAN -D_WASI_EMULATED_GETPID -DHAVE_GRP_H=1 -DHAVE_TERMIOS_H=1 -DHAVE_SYS_RESOURCE_H=1")
 set(CMAKE_C_FLAGS_INIT "--target=wasm32-wasip1 --sysroot=${WASI_SYSROOT} -Wno-error=implicit-function-declaration -I${WASI_COMPAT_DIR}/wasi-compat-include -include ${WASI_COMPAT_DIR}/wasi-compat.h ${WASI_EMU_DEFS}")
 set(CMAKE_CXX_FLAGS_INIT "--target=wasm32-wasip1 --sysroot=${WASI_SYSROOT} -Wno-error=implicit-function-declaration -I${WASI_COMPAT_DIR}/wasi-compat-include -include ${WASI_COMPAT_DIR}/wasi-compat.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false ${WASI_EMU_DEFS}")
-set(CMAKE_EXE_LINKER_FLAGS_INIT "-L${WASI_PREFIX}/lib -lwasi_stubs -lwasi-emulated-signal -lwasi-emulated-process-clocks -lwasi-emulated-mman -lwasi-emulated-getpid -Wl,-z,stack-size=8388608")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-L${WASI_SYSROOT}/lib/wasm32-wasip1/eh -L${WASI_PREFIX}/lib -lwasi_stubs -lwasi-emulated-signal -lwasi-emulated-process-clocks -lwasi-emulated-mman -lwasi-emulated-getpid -Wl,-z,stack-size=8388608")
 
 # Static libc++/libunwind for standard Wasm EH live in the wasi-sysroot/eh directory.
 set(WASI_EH_LIBRARIES "-L${WASI_SYSROOT}/lib/wasm32-wasip1/eh" "-lunwind" "-lc++abi" "-lc++" "-lunwind" "-lc++abi")
