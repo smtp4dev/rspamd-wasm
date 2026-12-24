@@ -1,0 +1,73 @@
+name: Windows MSYS2 build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - windows-msys2-build
+    paths:
+      - 'win32/**'
+      - '.github/workflows/windows-msys2.yml'
+      - 'src/**'
+      - 'contrib/**'
+      - 'cmake/**'
+      - 'CMakeLists.txt'
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          update: true
+          install: >-
+            git
+            gcc
+            make
+            cmake
+            ninja
+            pkgconf
+            glib2-devel
+            pcre2-devel
+            libsqlite-devel
+            icu-devel
+            libarchive-devel
+            openssl-devel
+            zlib-devel
+            perl
+            lua
+            autoconf
+            automake
+            libtool
+            patch
+            strip
+            mingw-w64-x86_64-ragel
+
+      - name: Build libsodium for MSYS
+        run: |
+          curl -L -o /tmp/libsodium.tar.gz https://github.com/jedisct1/libsodium/releases/download/1.0.20-RELEASE/libsodium-1.0.20.tar.gz
+          tar -xzf /tmp/libsodium.tar.gz -C /tmp
+          cd /tmp/libsodium-1.0.20
+          ./configure --prefix=/usr/local --disable-static
+          make -j"$(nproc)"
+          make install
+
+      - name: Build Rspamd for Windows
+        run: bash win32/build-msys2.sh
+
+      - name: Create relocatable runtime bundle
+        run: |
+          bash win32/package-msys2.sh
+          cd /c/rspamd-bundle
+          powershell -Command "Compress-Archive -Path rspamd -DestinationPath rspamd-win-x64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rspamd-win-x64
+          path: C:\rspamd-bundle\rspamd-win-x64.zip

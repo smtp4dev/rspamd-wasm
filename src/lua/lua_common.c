@@ -49,7 +49,7 @@ lua_error_quark(void)
 /*
  * Used to map string to a pointer
  */
-KHASH_INIT(lua_class_set, int, int, 1, kh_int_hash_func, kh_int_hash_equal);
+KHASH_INIT(lua_class_set, const char *, int, 1, kh_str_hash_func, kh_str_hash_equal);
 struct rspamd_lua_context {
 	lua_State *L;
 	khash_t(lua_class_set) * classes;
@@ -122,10 +122,12 @@ void rspamd_lua_new_class(lua_State *L,
 
 	lua_pushvalue(L, -1); /* Preserves metatable */
 	int offset = luaL_ref(L, LUA_REGISTRYINDEX);
-	k = kh_put(lua_class_set, ctx->classes, GPOINTER_TO_INT(classname), &r);
+	k = kh_put(lua_class_set, ctx->classes, classname, &r);
 	kh_value(ctx->classes, k) = offset;
-	/* Set class name as a metatable[1] converted to an integer for faster comparisons */
-	lua_pushinteger(L, GPOINTER_TO_INT(classname));
+	/* Store the class name in metatable[1]; content comparison is used
+	 * instead of pointer identity, which is not portable across PE/COFF
+	 * objects or LTO builds. */
+	lua_pushstring(L, classname);
 	lua_rawseti(L, -2, 1);
 	/* MT is left on stack ! */
 }
@@ -188,7 +190,7 @@ void rspamd_lua_setclass(lua_State *L, const char *classname, int objidx)
 	khiter_t k;
 	struct rspamd_lua_context *ctx = rspamd_lua_ctx_by_state(L);
 
-	k = kh_get(lua_class_set, ctx->classes, GPOINTER_TO_INT(classname));
+	k = kh_get(lua_class_set, ctx->classes, classname);
 
 	g_assert(k != kh_end(ctx->classes));
 	lua_rawgeti(L, LUA_REGISTRYINDEX, kh_value(ctx->classes, k));
@@ -204,7 +206,7 @@ void rspamd_lua_class_metatable(lua_State *L, const char *classname)
 	khiter_t k;
 	struct rspamd_lua_context *ctx = rspamd_lua_ctx_by_state(L);
 
-	k = kh_get(lua_class_set, ctx->classes, GPOINTER_TO_INT(classname));
+	k = kh_get(lua_class_set, ctx->classes, classname);
 
 	g_assert(k != kh_end(ctx->classes));
 	lua_rawgeti(L, LUA_REGISTRYINDEX, kh_value(ctx->classes, k));
@@ -216,7 +218,7 @@ void rspamd_lua_add_metamethod(lua_State *L, const char *classname,
 	khiter_t k;
 	struct rspamd_lua_context *ctx = rspamd_lua_ctx_by_state(L);
 
-	k = kh_get(lua_class_set, ctx->classes, GPOINTER_TO_INT(classname));
+	k = kh_get(lua_class_set, ctx->classes, classname);
 
 	g_assert(k != kh_end(ctx->classes));
 	lua_rawgeti(L, LUA_REGISTRYINDEX, kh_value(ctx->classes, k));
@@ -1400,7 +1402,7 @@ rspamd_lua_check_class(lua_State *L, int index, const char *name)
 			if (lua_getmetatable(L, index)) {
 				struct rspamd_lua_context *ctx = rspamd_lua_ctx_by_state(L);
 
-				k = kh_get(lua_class_set, ctx->classes, GPOINTER_TO_INT(name));
+				k = kh_get(lua_class_set, ctx->classes, name);
 
 				if (k == kh_end(ctx->classes)) {
 					lua_pop(L, 1);
@@ -2211,18 +2213,18 @@ rspamd_lua_check_udata_common(lua_State *L, int pos, const char *classname,
 	else {
 		/* Match class */
 		if (lua_getmetatable(L, pos)) {
-			/* Get mt[1] and check if it is an iteger */
+			/* Get mt[1] and check it is the expected class name string */
 			lua_rawgeti(L, -1, 1);
 
-			if (!lua_isnumber(L, -1)) {
+			if (!lua_isstring(L, -1)) {
 				lua_pop(L, 1);
 				goto err;
 			}
 
-			lua_Integer idx = lua_tointeger(L, -1);
+			gboolean class_matches = strcmp(lua_tostring(L, -1), classname) == 0;
 			lua_pop(L, 1);
 
-			if (idx != GPOINTER_TO_INT(classname)) {
+			if (!class_matches) {
 				goto err;
 			}
 		}

@@ -29,6 +29,7 @@
 #include "unix-std.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
@@ -490,14 +491,24 @@ fuzzy_add_keypair_from_ucl(struct rspamd_config *cfg,
 			struct tm tm = {0};
 			tm.tm_isdst = -1;
 
-			/* DD-MM-YYYY */
-			char *end = strptime(ucl_object_tostring(expire), "%d-%m-%Y", &tm);
-
-			if (end == NULL || *end != '\0') {
-				msg_err_config("cannot parse expire date: %s", ucl_object_tostring(expire));
+			/* DD-MM-YYYY: parse explicitly with sscanf for platforms
+			 * (such as MSYS2/Windows) that lack strptime. */
+			int day = 0, month = 0, year = 0, consumed = 0;
+			const char *expire_str = ucl_object_tostring(expire);
+			if (sscanf(expire_str, "%d-%d-%d%n", &day, &month, &year, &consumed) == 3 &&
+				expire_str[consumed] == '\0' &&
+				month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+				tm.tm_mday = day;
+				tm.tm_mon = month - 1;
+				tm.tm_year = year - 1900;
+				key->expire = mktime(&tm);
+				if (key->expire == (time_t) -1) {
+					key->expire = 0;
+					msg_err_config("cannot parse expire date: %s", expire_str);
+				}
 			}
 			else {
-				key->expire = mktime(&tm);
+				msg_err_config("cannot parse expire date: %s", expire_str);
 			}
 		}
 

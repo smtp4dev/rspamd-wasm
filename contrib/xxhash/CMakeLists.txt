@@ -2,6 +2,12 @@ SET(XXHASHSRC xxhash.c)
 
 ADD_LIBRARY(rspamd-xxhash STATIC ${XXHASHSRC})
 
+# MSYS2/Cygwin: LTO symbols from this static library are not resolved reliably
+# when linked into static server archives, so compile it without IPO there.
+IF (CMAKE_SYSTEM_NAME MATCHES "MSYS|CYGWIN")
+    SET_TARGET_PROPERTIES(rspamd-xxhash PROPERTIES INTERPROCEDURAL_OPTIMIZATION FALSE)
+ENDIF ()
+
 IF (ENABLE_FULL_DEBUG MATCHES "OFF")
     if ("${CMAKE_C_COMPILER_ID}" STREQUAL "Clang" OR "${CMAKE_C_COMPILER_ID}" STREQUAL "GNU")
         SET_TARGET_PROPERTIES(rspamd-xxhash PROPERTIES COMPILE_FLAGS "-O3")

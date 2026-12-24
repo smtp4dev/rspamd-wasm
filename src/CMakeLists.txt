@@ -189,7 +189,7 @@ set(SERVER_COMMON_SOURCES
         ${BACKWARD_ENABLE})
 
 # Build rspamd-server as static or shared library based on configuration
-if (ENABLE_STATIC)
+if (ENABLE_STATIC OR GPL_RSPAMD_BINARY OR NO_SHARED)
     add_library(rspamd-server STATIC ${SERVER_COMMON_SOURCES})
 else ()
     add_library(rspamd-server SHARED ${SERVER_COMMON_SOURCES})
