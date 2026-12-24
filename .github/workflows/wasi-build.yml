@@ -1,0 +1,91 @@
+name: WASI Rspamd build
+
+on:
+  push:
+    branches: [wasm-wasi]
+    tags: ['wasi-runtime-*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            curl xz-utils ca-certificates python3 cmake ninja-build ragel perl pkg-config
+
+      - name: Install official wasi-sdk 35
+        run: |
+          curl -fL --retry 3 -o /tmp/wasi-sdk.tar.gz \
+            https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-x86_64-linux.tar.gz
+          sudo mkdir -p /opt/wasi-sdk-official
+          sudo tar -xzf /tmp/wasi-sdk.tar.gz -C /opt/wasi-sdk-official --strip-components=1
+          /opt/wasi-sdk-official/bin/clang --version | head -2
+
+      - name: Prepare build directories
+        run: |
+          sudo mkdir -p /opt/wasi-prefix /opt/wasi-src /opt/dist-wasi /opt/wasi-build
+          sudo chown -R "$(id -u):$(id -g)" /opt/wasi-prefix /opt/wasi-src /opt/dist-wasi /opt/wasi-build
+
+      - name: Build wasm scanner and stage runtime
+        env:
+          WASI_SDK_ROOT: /opt/wasi-sdk-official
+          DEPS_PREFIX: /opt/wasi-prefix
+          WASI_COMPAT_DIR: /opt/wasi-src
+          DIST_DIR: /opt/dist-wasi
+          WORK_DIR: /opt/wasi-build/rspamd
+        run: bash wasm/build.sh
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish Wasmtime host
+        run: |
+          dotnet publish wasm/host-dotnet/RspamdWasmHost.csproj -c Release \
+            -o /opt/dist-wasi/host --nologo
+
+      - name: Smoke-test wasm scanner through Wasmtime host
+        run: |
+          python3 wasm/smoke-test.py \
+            --host-dll /opt/dist-wasi/host/RspamdWasmHost.dll \
+            --wasm /opt/dist-wasi/rspamd-wasi-scan.wasm \
+            --runtime /opt/dist-wasi/runtime \
+            --source-dir .
+
+      - name: Package runtime artifact
+        run: |
+          tar -C /opt/dist-wasi -czf /opt/rspamd-wasi-runtime.tar.gz .
+          ls -lh /opt/rspamd-wasi-runtime.tar.gz
+          cat /opt/dist-wasi/BUILD_INFO.txt
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rspamd-wasi-runtime
+          path: /opt/rspamd-wasi-runtime.tar.gz
+          retention-days: 30
+
+      - name: Publish release asset for wasi-runtime-* tags
+        if: startsWith(github.ref, 'refs/tags/wasi-runtime-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" /opt/rspamd-wasi-runtime.tar.gz --clobber
+          else
+            gh release create "$tag" /opt/rspamd-wasi-runtime.tar.gz \
+              --title "Rspamd WASI runtime $tag" \
+              --notes "Wasmtime-hosted Rspamd wasm32-wasip1 scanner, rules runtime tree and .NET host."
+          fi

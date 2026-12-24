@@ -181,9 +181,45 @@ char *basename(char *path)
 	return path_buffer;
 }
 #else
+#ifdef __wasi__
+/* WASI file mmap/realpath helpers: read into memory and avoid canonicalization. */
+static void *ucl_mmap_wasi(void *addr, size_t length, int prot, int flags, int fd, off_t offset)
+{
+    (void)addr; (void)prot; (void)flags;
+    unsigned char *p = malloc(length ? length : 1);
+    if (!p) { errno = ENOMEM; return MAP_FAILED; }
+    if (lseek(fd, offset, SEEK_SET) == (off_t)-1) { free(p); return MAP_FAILED; }
+    size_t done = 0;
+    while (done < length) {
+        ssize_t r = read(fd, p + done, length - done);
+        if (r <= 0) break;
+        done += (size_t)r;
+    }
+    if (done != length) { free(p); errno = EIO; return MAP_FAILED; }
+    return p;
+}
+static int ucl_munmap_wasi(void *map, size_t length)
+{
+    (void)length; free(map); return 0;
+}
+#define ucl_mmap ucl_mmap_wasi
+#define ucl_munmap ucl_munmap_wasi
+static char *ucl_realpath_wasi(const char *path, char *resolved_path)
+{
+    if (!path || !resolved_path) { errno = EINVAL; return NULL; }
+    int fd = open(path, O_RDONLY);
+    if (fd == -1) return NULL;
+    close(fd);
+    strncpy(resolved_path, path, PATH_MAX - 1);
+    resolved_path[PATH_MAX - 1] = '\0';
+    return resolved_path;
+}
+#define ucl_realpath ucl_realpath_wasi
+#else
 #define ucl_mmap mmap
 #define ucl_munmap munmap
 #define ucl_realpath realpath
+#endif
 #endif
 
 static void ucl_object_dtor_free(ucl_object_t *obj);

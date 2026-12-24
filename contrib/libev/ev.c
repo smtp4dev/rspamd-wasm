@@ -1892,7 +1892,11 @@ static EV_ATOMIC_T have_realtime; /* did clock_gettime (CLOCK_REALTIME) work? */
 
 #if EV_USE_MONOTONIC
 static EV_ATOMIC_T have_monotonic; /* did clock_gettime (CLOCK_MONOTONIC) work? */
+#ifdef __wasi__
+static clockid_t monotonic_clock_id;
+#else
 static EV_ATOMIC_T monotonic_clock_id;
+#endif
 #endif
 static EV_ATOMIC_T have_cheap_timer = 0;
 
@@ -2791,6 +2795,14 @@ ecb_noinline ecb_cold
 static void
 evpipe_init (EV_P)
 {
+#ifdef __wasi__
+  /* WASI has no pipes/processes; signal and async watchers are inert. */
+  if (!ev_is_active (&pipe_w))
+    {
+      evpipe [0] = evpipe [1] = -1;
+      return;
+    }
+#endif
   if (!ev_is_active (&pipe_w))
     {
       int fds [2];
@@ -3801,7 +3813,7 @@ ev_default_loop (unsigned int flags) EV_NOEXCEPT
 
       if (ev_backend (EV_A))
         {
-#if EV_CHILD_ENABLE
+#if EV_CHILD_ENABLE && !defined(__wasi__)
           ev_signal_init (&childev, childcb, SIGCHLD);
           ev_set_priority (&childev, EV_MAXPRI);
           ev_signal_start (EV_A_ &childev);

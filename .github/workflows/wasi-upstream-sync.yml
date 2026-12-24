@@ -1,0 +1,46 @@
+name: Track upstream Rspamd for WASI
+
+on:
+  schedule:
+    # Weekly on Monday at 03:17 UTC.
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  merge-upstream:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout wasm-wasi branch
+        uses: actions/checkout@v4
+        with:
+          ref: wasm-wasi
+          fetch-depth: 0
+
+      - name: Merge upstream master if changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/rspamd/rspamd.git
+          git fetch --no-tags upstream master
+          upstream_sha="$(git rev-parse upstream/master)"
+          echo "upstream master: $upstream_sha"
+          if git merge-base --is-ancestor "$upstream_sha" HEAD; then
+            echo "wasm-wasi already contains upstream $upstream_sha; nothing to do"
+            exit 0
+          fi
+          echo "Merging upstream Rspamd $upstream_sha into wasm-wasi"
+          if git merge --no-edit -m "chore: merge upstream Rspamd ${upstream_sha:0:12}" "$upstream_sha"; then
+            git push origin HEAD:wasm-wasi
+            # GITHUB_TOKEN pushes do not trigger push workflows; dispatch explicitly.
+            gh workflow run wasi-build.yml --ref wasm-wasi
+          else
+            echo "::error::Upstream merge of $upstream_sha conflicted. Resolve conflicts locally, push wasm-wasi, then dispatch wasi-build.yml."
+            git merge --abort || true
+            exit 1
+          fi

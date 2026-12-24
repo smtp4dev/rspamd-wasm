@@ -268,7 +268,9 @@
 #include <errno.h>
 
 #include <glib.h>
+#ifndef __wasi__
 #include <gmodule.h>
+#endif
 
 #ifndef PARAM_H_HAS_BITSET
 /* Bit map related macros. */

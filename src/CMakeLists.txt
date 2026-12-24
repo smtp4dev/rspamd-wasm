@@ -259,6 +259,11 @@ endif ()
 # Link all required system libraries
 target_link_libraries(rspamd-server PUBLIC ${RSPAMD_REQUIRED_LIBRARIES})
 
+if (CMAKE_SYSTEM_NAME STREQUAL "WASI")
+    # GLib's pkg-config file omits private static dependencies; carry them through.
+    target_link_libraries(rspamd-server PUBLIC intl z m)
+endif ()
+
 # libserver is the only place that calls into jemalloc directly (mallctl and
 # friends), so it must resolve those symbols at link time
 RspamdLinkJemalloc(rspamd-server)
@@ -293,3 +298,13 @@ install(TARGETS rspamd
 install(TARGETS rspamd-server
         LIBRARY
         DESTINATION ${RSPAMD_LIBDIR})
+
+# Single-process wasm32-wasip1 scanner entry point
+if (CMAKE_SYSTEM_NAME STREQUAL "WASI")
+    add_executable(rspamd-wasi-scan
+            wasi_scan.c
+            ${CMAKE_CURRENT_BINARY_DIR}/config.h)
+    set_target_properties(rspamd-wasi-scan PROPERTIES LINKER_LANGUAGE CXX)
+    target_link_libraries(rspamd-wasi-scan PRIVATE rspamd-server ${WASI_EH_LIBRARIES})
+    install(TARGETS rspamd-wasi-scan RUNTIME DESTINATION bin)
+endif ()

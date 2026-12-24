@@ -73,9 +73,11 @@ function(AddDependencySubdirectories)
         add_subdirectory(contrib/lua-bit)
     endif ()
 
-    # Lua REPL support
-    add_subdirectory(contrib/replxx)
-    list(APPEND RSPAMD_REQUIRED_LIBRARIES rspamd-replxx)
+    # Lua REPL support (not available on WASI)
+    if (NOT CMAKE_SYSTEM_NAME STREQUAL "WASI")
+        add_subdirectory(contrib/replxx)
+        list(APPEND RSPAMD_REQUIRED_LIBRARIES rspamd-replxx)
+    endif ()
 
     # Update the required libraries list based on dependencies
     if (ENABLE_SNOWBALL)

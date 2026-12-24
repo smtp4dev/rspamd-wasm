@@ -125,6 +125,11 @@ int main (void)
     endif ()
 
     # Critical checks
+    if (CMAKE_SYSTEM_NAME STREQUAL "WASI")
+        # WASI has no BSD sockets/getaddrinfo; wasi_stubs.c supplies a numeric
+        # IPv4/localhost resolver for offline config parsing.
+        set(HAVE_GETADDRINFO 1)
+    endif ()
     if (NOT HAVE_GETADDRINFO)
         message(FATAL_ERROR "Your system does not support getaddrinfo call, please consider upgrading it to run rspamd")
     endif ()

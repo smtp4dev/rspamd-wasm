@@ -36,3 +36,4 @@ Thumbs.db
 /report.html
 /output.xml
 .factory/
+/dist-wasi/

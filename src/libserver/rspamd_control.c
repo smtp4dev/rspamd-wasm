@@ -904,7 +904,11 @@ rspamd_control_default_cmd_handler(int fd,
 		else {
 			rep.reply.stat.utime = tv_to_double(&rusg.ru_utime);
 			rep.reply.stat.systime = tv_to_double(&rusg.ru_stime);
+#ifdef __wasi__
+			rep.reply.stat.maxrss = 0;
+#else
 			rep.reply.stat.maxrss = rusg.ru_maxrss;
+#endif
 		}
 
 		rep.reply.stat.conns = cd->worker->nconns;

@@ -1481,7 +1481,11 @@ rspamd_get_ticks(gboolean rdtsc_ok)
 #endif
 #ifdef HAVE_CLOCK_GETTIME
 	struct timespec ts;
+#ifdef __wasi__
+	clockid_t clk_id = CLOCK_MONOTONIC;
+#else
 	int clk_id = RSPAMD_FAST_MONOTONIC_CLOCK;
+#endif
 
 	clock_gettime(clk_id, &ts);
 
@@ -3074,7 +3078,10 @@ gboolean rspamd_get_process_memory_info(struct rspamd_proc_mem_info *info)
 		struct rusage ru;
 
 		if (getrusage(RUSAGE_SELF, &ru) == 0) {
-#ifdef __APPLE__
+#ifdef __wasi__
+			/* wasm32-wasip1 rusage has no ru_maxrss field */
+			info->vm_rss = 0;
+#elif defined(__APPLE__)
 			/* macOS reports ru_maxrss in bytes */
 			info->vm_rss = (uint64_t) ru.ru_maxrss;
 #else

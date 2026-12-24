@@ -1,0 +1,12 @@
+#!/bin/sh
+is_compile=0
+for a in "$@"; do
+  case "$a" in
+    -c|-E|-S|-M|-MM) is_compile=1 ;;
+  esac
+done
+if [ "$is_compile" = 1 ]; then
+  exec /opt/wasi-sdk/bin/clang++ "$@"
+else
+  exec /opt/wasi-sdk/bin/clang++ "$@" -lwasi-emulated-signal -lwasi-emulated-process-clocks -lwasi-emulated-mman -lwasi-emulated-getpid
+fi

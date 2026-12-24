@@ -1,0 +1,10 @@
+# Keep scripts usable on Linux/CI checkouts regardless of core.autocrlf
+*.sh text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.cs text eol=lf
+*.csproj text eol=lf
+*.md text eol=lf
+win32/wasi-* text eol=lf
+win32/wasi-compat-include/** text eol=lf

@@ -300,7 +300,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef __wasi__
 #include <setjmp.h>
+#endif
 #if defined(TEST) && defined(NDEBUG)
 #warning undefining NDEBUG for TEST build
 #undef NDEBUG
@@ -423,7 +425,9 @@ struct btrie {
 
 	rspamd_mempool_t *mp;
 	struct free_hunk *free_list[MAX_CHILD_ARRAY_LEN];
+#ifndef __wasi__
 	jmp_buf exception;
+#endif
 	/* mem mgmt stats */
 	size_t alloc_total; /* total bytes allocated from mempool */
 	size_t alloc_data;  /* bytes allocated for TBM node int. prefix data */
@@ -504,8 +508,14 @@ alloc_nodes(struct btrie *btrie, unsigned nchildren, unsigned ndata)
 
 		/* failed to find free hunk, allocate a fresh one */
 		hunk = rspamd_mempool_alloc0(btrie->mp, n_nodes * sizeof(node_t));
-		if (hunk == NULL)
+		if (hunk == NULL) {
+#ifdef __wasi__
+			/* wasm32-wasip1 has no setjmp/longjmp; allocator is non-null or aborts */
+			abort();
+#else
 			longjmp(btrie->exception, BTRIE_ALLOC_FAILED);
+#endif
+		}
 		btrie->alloc_total += n_nodes * sizeof(node_t);
 	}
 
@@ -1664,10 +1674,15 @@ enum btrie_result btrie_add_prefix(struct btrie *btrie,
 								   const btrie_oct_t *prefix, unsigned len, const void *data)
 {
 	enum btrie_result rv;
+#ifdef __wasi__
+	rv = add_to_trie(btrie, &btrie->root, 0, prefix, len, data);
+	return rv;
+#else
 	if ((rv = setjmp(btrie->exception)) != 0)
 		return rv; /* out of memory */
 
 	return add_to_trie(btrie, &btrie->root, 0, prefix, len, data);
+#endif
 }
 
 const void *

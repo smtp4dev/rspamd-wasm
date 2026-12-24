@@ -1,0 +1,60 @@
+# CMake toolchain for the Rspamd wasm32-wasip1 scanner.
+#
+# Environment overrides (all optional, defaults match wasm/build.sh):
+#   WASI_SDK_ROOT   official wasi-sdk 35+ install (default /opt/wasi-sdk-official)
+#   WASI_SYSROOT    wasi-sysroot (default ${WASI_SDK_ROOT}/share/wasi-sysroot)
+#   WASI_PREFIX     prebuilt dependency prefix (default /opt/wasi-prefix)
+#   WASI_COMPAT_DIR directory containing wasi-compat.h / wasi-compat-include
+#                   (default /opt/wasi-src)
+#   WASI_CC/WASI_CXX compiler wrappers (default ${WASI_SDK_ROOT}/bin/clang[++])
+
+set(CMAKE_SYSTEM_NAME WASI)
+set(CMAKE_SYSTEM_PROCESSOR wasm32)
+
+if ("$ENV{WASI_SDK_ROOT}" STREQUAL "")
+    set(WASI_SDK_ROOT "/opt/wasi-sdk-official")
+else ()
+    set(WASI_SDK_ROOT "$ENV{WASI_SDK_ROOT}")
+endif ()
+if ("$ENV{WASI_SYSROOT}" STREQUAL "")
+    set(WASI_SYSROOT "${WASI_SDK_ROOT}/share/wasi-sysroot")
+else ()
+    set(WASI_SYSROOT "$ENV{WASI_SYSROOT}")
+endif ()
+if ("$ENV{WASI_PREFIX}" STREQUAL "")
+    set(WASI_PREFIX "/opt/wasi-prefix")
+else ()
+    set(WASI_PREFIX "$ENV{WASI_PREFIX}")
+endif ()
+if ("$ENV{WASI_COMPAT_DIR}" STREQUAL "")
+    set(WASI_COMPAT_DIR "/opt/wasi-src")
+else ()
+    set(WASI_COMPAT_DIR "$ENV{WASI_COMPAT_DIR}")
+endif ()
+
+if ("$ENV{WASI_CC}" STREQUAL "")
+    set(CMAKE_C_COMPILER "${WASI_SDK_ROOT}/bin/clang")
+else ()
+    set(CMAKE_C_COMPILER "$ENV{WASI_CC}")
+endif ()
+if ("$ENV{WASI_CXX}" STREQUAL "")
+    set(CMAKE_CXX_COMPILER "${WASI_SDK_ROOT}/bin/clang++")
+else ()
+    set(CMAKE_CXX_COMPILER "$ENV{WASI_CXX}")
+endif ()
+set(CMAKE_AR "${WASI_SDK_ROOT}/bin/llvm-ar")
+set(CMAKE_RANLIB "${WASI_SDK_ROOT}/bin/llvm-ranlib")
+
+set(WASI_EMU_DEFS "-D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_MMAN -D_WASI_EMULATED_GETPID -DHAVE_GRP_H=1 -DHAVE_TERMIOS_H=1 -DHAVE_SYS_RESOURCE_H=1")
+set(CMAKE_C_FLAGS_INIT "--target=wasm32-wasip1 --sysroot=${WASI_SYSROOT} -Wno-error=implicit-function-declaration -I${WASI_COMPAT_DIR}/wasi-compat-include -include ${WASI_COMPAT_DIR}/wasi-compat.h ${WASI_EMU_DEFS}")
+set(CMAKE_CXX_FLAGS_INIT "--target=wasm32-wasip1 --sysroot=${WASI_SYSROOT} -Wno-error=implicit-function-declaration -I${WASI_COMPAT_DIR}/wasi-compat-include -include ${WASI_COMPAT_DIR}/wasi-compat.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false ${WASI_EMU_DEFS}")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-L${WASI_PREFIX}/lib -lwasi_stubs -lwasi-emulated-signal -lwasi-emulated-process-clocks -lwasi-emulated-mman -lwasi-emulated-getpid -Wl,-z,stack-size=8388608")
+
+# Static libc++/libunwind for standard Wasm EH live in the wasi-sysroot/eh directory.
+set(WASI_EH_LIBRARIES "-L${WASI_SYSROOT}/lib/wasm32-wasip1/eh" "-lunwind" "-lc++abi" "-lc++" "-lunwind" "-lc++abi")
+
+set(CMAKE_FIND_ROOT_PATH "${WASI_PREFIX}")
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)

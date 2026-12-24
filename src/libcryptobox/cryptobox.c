@@ -47,7 +47,9 @@
 #endif
 
 #include <signal.h>
+#ifndef __wasi__
 #include <setjmp.h>
+#endif
 #include <stdalign.h>
 #include <unistd.h>
 
@@ -196,6 +198,13 @@ rspamd_cryptobox_test_instr(int instr)
 	}
 
 	return ret;
+}
+#elif defined(__wasi__)
+static gboolean
+rspamd_cryptobox_test_instr(int instr)
+{
+	(void) instr;
+	return FALSE;
 }
 #else
 static sig_atomic_t ok = 0;

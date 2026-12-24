@@ -60,6 +60,17 @@ rspamd_log_console_init(rspamd_logger_t *logger, struct rspamd_config *cfg,
 
 	priv = g_malloc0(sizeof(*priv));
 
+#ifdef __wasi__
+	/* WASI preview1 lacks dup(); stdio descriptors live for the process lifetime. */
+	if (logger->flags & RSPAMD_LOG_FLAG_RSPAMADM) {
+		priv->fd = STDOUT_FILENO;
+		priv->crit_fd = STDERR_FILENO;
+	}
+	else {
+		priv->fd = STDERR_FILENO;
+		priv->crit_fd = priv->fd;
+	}
+#else
 	if (logger->flags & RSPAMD_LOG_FLAG_RSPAMADM) {
 		priv->fd = dup(STDOUT_FILENO);
 		priv->crit_fd = dup(STDERR_FILENO);
@@ -68,6 +79,7 @@ rspamd_log_console_init(rspamd_logger_t *logger, struct rspamd_config *cfg,
 		priv->fd = dup(STDERR_FILENO);
 		priv->crit_fd = priv->fd;
 	}
+#endif
 
 	if (priv->fd == -1) {
 		g_set_error(err, CONSOLE_LOG_QUARK, errno,
