@@ -25,19 +25,19 @@ for a in "$@"; do
     *) args+=("$a") ;;
   esac
 done
-exec /mingw64/bin/ragel.exe -I/c/rspamd-src/src/ragel "${args[@]}"
+exec /mingw64/bin/ragel.exe -I/tmp/rspamd-src/src/ragel "${args[@]}"
 EOF
   chmod +x "$RAGEL_WRAPPER"
 fi
 
 # Make sure the source tree used by the Ragel wrapper is the current repo.
-if [ -e /c/rspamd-src ] && [ ! -L /c/rspamd-src ]; then
-  rm -rf /c/rspamd-src
+if [ -e /tmp/rspamd-src ] && [ ! -L /tmp/rspamd-src ]; then
+  rm -rf /tmp/rspamd-src
 fi
-ln -sfn "$(cygpath -u "$REPO_DIR")" /c/rspamd-src
+ln -sfn "$(cygpath -u "$REPO_DIR")" /tmp/rspamd-src
 
 rm -rf "$BUILD_DIR"
-cmake -S /c/rspamd-src -B "$BUILD_DIR" -G Ninja \
+cmake -S /tmp/rspamd-src -B "$BUILD_DIR" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DENABLE_LUAJIT=OFF \
   -DENABLE_HYPERSCAN=OFF \
