@@ -93,6 +93,7 @@ if [ ! -f "$WORK_DIR/build.ninja" ]; then
         -DENABLE_JEMALLOC=OFF \
         -DENABLE_BACKWARD=OFF \
         -DENABLE_CLANG_PLUGIN=OFF \
+        -DLINKER_NAME=lld \
         -DINSTALL_WEBUI=OFF \
         -DINSTALL_EXAMPLES=OFF \
         -DGPL_RSPAMD_BINARY=1 \
