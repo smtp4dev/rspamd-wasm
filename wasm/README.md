@@ -5,8 +5,7 @@ upstream-tracking automation for a **single-process Rspamd scanner compiled to
 `wasm32-wasip1`**.
 
 The fork [`smtp4dev/rspamd-wasm`](https://github.com/smtp4dev/rspamd-wasm) branch is
-`wasm-wasi`, based on Rspamd `master` (currently 4.3.x) with the
-`windows-msys2-build` tooling. The WASI port builds the normal Rspamd libraries
+`wasm-wasi`, based on Rspamd `master` (currently 4.3.x). The WASI port builds the normal Rspamd libraries
 (regexp, mime, html, lua, stat-less scoring, DKIM crypto primitives, ICU, PCRE2,
 OpenSSL, SQLite, GLib, libarchive, Lua 5.4) and a small `rspamd-wasi-scan`
 command module. It reads one RFC 5322 message on stdin, loads a staged copy of the
@@ -81,10 +80,11 @@ dotnet run --project wasm/host-dotnet -c Release -- serve \
 ```
 
 Headers accepted on `/checkv2`: `From`, `Rcpt`, `Helo`, `Ip`, `Hostname`,
-`Queue-Id`. `/ping` and `/healthy` return `{"success":true}`. smtp4dev can use
-this host by running it on `127.0.0.1:11333` (its default Rspamd port) and setting
-`RspamdAutoStart=false`; the same JSON field names (`score`, `required_score`,
-`action`, `is_skipped`, `symbols[*].score`) are returned.
+`Queue-Id`. `/ping` and `/healthy` return `{"success":true}`. smtp4dev embeds the
+same scanner in-process with Wasmtime (`WasmRspamdScanner`); this standalone host
+remains useful for testing and for serving `/checkv2` over HTTP. The same JSON
+field names (`score`, `required_score`, `action`, `is_skipped`,
+`symbols[*].score`) are returned.
 
 Build and smoke-test the host:
 
@@ -101,7 +101,8 @@ python3 wasm/smoke-test.py \
 - `.github/workflows/wasi-build.yml` builds the wasm scanner + runtime, publishes
   and builds the Wasmtime host, runs `wasm/smoke-test.py`, uploads the
   `rspamd-wasi-runtime` artifact, and publishes a GitHub release when a
-  `wasi-runtime-*` tag is pushed.
+  `wasi-runtime-*` tag is pushed. The WASI runtime bundle is universal and is used
+  for all smtp4dev platforms; there are no platform-specific Rspamd runtime packs.
 - `.github/workflows/wasi-upstream-sync.yml` runs weekly (and on manual dispatch):
   it fetches `https://github.com/rspamd/rspamd.git` `master`, checks whether the
   fork branch `wasm-wasi` is behind, merges upstream when it can fast-forward/merge
