@@ -4,7 +4,8 @@ This directory contains the reproducible build, runtime packaging, Wasmtime host
 upstream-tracking automation for a **single-process Rspamd scanner compiled to
 `wasm32-wasip1`**.
 
-The fork branch is `wasm-wasi`, based on Rspamd `master` (currently 4.3.x) with the
+The fork [`smtp4dev/rspamd-wasm`](https://github.com/smtp4dev/rspamd-wasm) branch is
+`wasm-wasi`, based on Rspamd `master` (currently 4.3.x) with the
 `windows-msys2-build` tooling. The WASI port builds the normal Rspamd libraries
 (regexp, mime, html, lua, stat-less scoring, DKIM crypto primitives, ICU, PCRE2,
 OpenSSL, SQLite, GLib, libarchive, Lua 5.4) and a small `rspamd-wasi-scan`
@@ -30,7 +31,7 @@ Pinned toolchain and dependency stack:
 
 - official **wasi-sdk 35** (`clang 23`, `wasm32-wasip1`, standard Wasm exceptions);
 - prebuilt static dependency prefix published as release asset
-  [`wasi-deps-v1/wasi-prefix.tar.gz`](https://github.com/rnwood/rspamd/releases/download/wasi-deps-v1/wasi-prefix.tar.gz).
+  [`wasi-deps-v1/wasi-prefix.tar.gz`](https://github.com/smtp4dev/rspamd-wasm/releases/download/wasi-deps-v1/wasi-prefix.tar.gz).
 
 The dependency prefix contains static libraries built from these pinned sources:
 zlib 1.3.1, PCRE2 10.45, OpenSSL 3.6.5 (no-sock/no-threads), ICU 78.3 (data symbol

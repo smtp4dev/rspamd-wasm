@@ -25,7 +25,7 @@ DEPS_PREFIX=${DEPS_PREFIX:-/opt/wasi-prefix}
 WASI_SDK_ROOT=${WASI_SDK_ROOT:-/opt/wasi-sdk-official}
 WASI_SYSROOT=${WASI_SYSROOT:-"$WASI_SDK_ROOT/share/wasi-sysroot"}
 WASI_COMPAT_DIR=${WASI_COMPAT_DIR:-/opt/wasi-src}
-WASI_DEPS_URL=${WASI_DEPS_URL:-https://github.com/rnwood/rspamd/releases/download/wasi-deps-v1/wasi-prefix.tar.gz}
+WASI_DEPS_URL=${WASI_DEPS_URL:-https://github.com/smtp4dev/rspamd-wasm/releases/download/wasi-deps-v1/wasi-prefix.tar.gz}
 
 log() { printf '[wasi-build] %s\n' "$*" >&2; }
 
