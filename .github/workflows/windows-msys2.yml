@@ -46,7 +46,6 @@ jobs:
             automake
             libtool
             patch
-            strip
             mingw-w64-x86_64-ragel
 
       - name: Build libsodium for MSYS
